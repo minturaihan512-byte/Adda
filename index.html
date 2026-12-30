@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>আড্ডা: অডিও ও ভিডিও কল</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0b7a63">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{color-scheme:light;--bg:#eef3f1;--card:#fff;--ink:#12302b;--line:#c5d5d0;--go:#0b7a63;--stop:#b3362d}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1f1c;--card:#19302b;--ink:#e6f1ee;--line:#35524b}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Hind Siliguri',sans-serif}
+main{max-width:460px;margin:auto;padding:20px}
+h1{margin:0 0 12px}
+section{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px}
+input,button{font:inherit;border-radius:10px;padding:10px 14px;border:1px solid var(--line)}
+input{width:100%;box-sizing:border-box;background:var(--bg);color:var(--ink)}
+button{background:var(--go);color:#fff;border:0;cursor:pointer;margin:8px 6px 0 0}
+button.stop{background:var(--stop)}
+#myId{font-size:2rem;font-weight:600;letter-spacing:.08em}
+video{width:100%;background:#000;border-radius:14px}
+#local{width:35%;display:block;margin:6px 0 0 auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>আড্ডা</h1>
+<p id="status" role="status">সংযোগ হচ্ছে…</p>
+
+<div id="home">
+<section>
+আপনার কল নম্বর
+<div id="myId">------</div>
+<button id="copy">নম্বর কপি করুন</button>
+</section>
+<section>
+<label for="friend">বন্ধুর কল নম্বর</label>
+<input id="friend" inputmode="numeric" autocomplete="off">
+<button id="voice">অডিও কল</button><button id="video">ভিডিও কল</button>
+</section>
+</div>
+
+<section id="ring" hidden>
+<p id="ringText"></p>
+<button id="accept">ধরুন</button><button id="reject" class="stop">কেটে দিন</button>
+</section>
+
+<div id="inCall" hidden>
+<video id="remote" autoplay playsinline></video>
+<video id="local" autoplay playsinline muted></video>
+<button id="mic">মাইক বন্ধ করুন</button><button id="cam">ক্যামেরা বন্ধ করুন</button><button id="end" class="stop">কল শেষ করুন</button>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const PREFIX = 'adda-call-';
+let id, peer, call, link, stream, incoming, busy = false;
+
+const newId = () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+try { id = localStorage.getItem('addaId'); } catch (e) {}
+id = id || newId();
+
+const say = t => $('status').textContent = t;
+function show(view) {
+  for (const v of ['home', 'ring', 'inCall']) $(v).hidden = v !== view;
+}
+
+function start() {
+  peer = new Peer(PREFIX + id);
+  peer.on('open', () => {
+    $('myId').textContent = id;
+    try { localStorage.setItem('addaId', id); } catch (e) {}
+    say('প্রস্তুত। নম্বরটি বন্ধুকে পাঠান।');
+  });
+  peer.on('connection', c => {
+    c.on('data', d => { if (d === 'bye' && c === link) finish('কল শেষ হয়েছে।'); });
+    c.on('open', () => {
+      if (busy && link && link.peer !== c.peer) { c.send('bye'); return; }
+      link = c;
+    });
+  });
+  peer.on('call', c => {
+    if (busy) { c.close(); return; }
+    busy = true; incoming = c;
+    $('ringText').textContent = c.peer.replace(PREFIX, '') + (c.metadata.video ? ' ভিডিও কল করছে' : ' অডিও কল করছে');
+    show('ring');
+  });
+  peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => peer.reconnect(), 2000); });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id') {
+      // Same number already open elsewhere: take a new one
+      peer.destroy(); id = newId(); start();
+    } else if (e.type === 'peer-unavailable') {
+      finish('এই নম্বরটি অনলাইনে নেই। নম্বর মিলিয়ে দেখুন।');
+    } else say('সংযোগে সমস্যা হচ্ছে। ইন্টারনেট দেখে পেজটি আবার খুলুন।');
+  });
+}
+
+async function media(video) {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true, video });
+  } catch (e) {
+    say('মাইক বা ক্যামেরা চালু হয়নি। ব্রাউজারে অনুমতি দিন।');
+    return false;
+  }
+  $('local').srcObject = stream;
+  $('local').hidden = !video;
+  $('cam').hidden = !video;
+  $('cam').textContent = 'ক্যামেরা বন্ধ করুন';
+  $('mic').textContent = 'মাইক বন্ধ করুন';
+  return true;
+}
+
+function wire(c) {
+  call = c;
+  c.on('stream', s => { $('remote').srcObject = s; say('কল চলছে'); });
+  c.on('close', () => finish('কল শেষ হয়েছে।'));
+}
+
+async function dial(video) {
+  const to = $('friend').value.trim();
+  if (busy) return;
+  if (!/^\d{6}$/.test(to) || to === id) return say('বন্ধুর ৬ সংখ্যার নম্বরটি লিখুন।');
+  if (!peer.open) return say('একটু অপেক্ষা করুন, সংযোগ হচ্ছে।');
+  busy = true;
+  if (!await media(video)) { busy = false; return; }
+  show('inCall');
+  say('রিং হচ্ছে…');
+  link = peer.connect(PREFIX + to);
+  link.on('data', d => { if (d === 'bye') finish('কল শেষ হয়েছে।'); });
+  wire(peer.call(PREFIX + to, stream, { metadata: { video } }));
+}
+
+function finish(message) {
+  const l = link, c = call || incoming;
+  link = call = incoming = null;
+  busy = false;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  $('remote').srcObject = $('local').srcObject = null;
+  show('home');
+  say(message);
+  if (c) c.close();
+  if (l) setTimeout(() => l.close(), 500);
+}
+
+function hangUp() {
+  if (link && link.open) link.send('bye');
+  finish('কল শেষ হয়েছে।');
+}
+
+function toggle(kind, button, name) {
+  const track = stream && stream.getTracks().find(t => t.kind === kind);
+  if (!track) return;
+  track.enabled = !track.enabled;
+  button.textContent = name + (track.enabled ? ' বন্ধ করুন' : ' চালু করুন');
+}
+
+$('voice').onclick = () => dial(false);
+$('video').onclick = () => dial(true);
+$('cam').onclick = () => toggle('video', $('cam'), 'ক্যামেরা');
+$('accept').onclick = async () => {
+  const c = incoming;
+  if (!c || !await media(c.metadata.video)) return;
+  if (incoming !== c) { stream.getTracks().forEach(t => t.stop()); return; }
+  incoming = null;
+  show('inCall');
+  wire(c);
+  c.answer(stream);
+};
+$('reject').onclick = $('end').onclick = hangUp;
+$('mic').onclick = () => toggle('audio', $('mic'), 'মাইক');
+$('copy').onclick = () => navigator.clipboard.writeText(id).then(() => say('নম্বর কপি হয়েছে।'), () => say('নম্বরটি হাতে লিখে পাঠান।'));
+window.addEventListener('pagehide', () => { if (link && link.open) link.send('bye'); });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+start();
+</script>
+</body>
+</html>

@@ -182,3 +182,40 @@ start();
 </script>
 </body>
 </html>
+<script>
+const box = document.createElement('section');
+box.innerHTML = '<b>সেভ করা নম্বর</b><input id="cname" placeholder="নাম লিখুন"><button id="csave">সেভ করুন</button><div id="clist"></div>';
+$('home').append(box);
+let contacts = [];
+try { contacts = JSON.parse(localStorage.getItem('addaContacts')) || []; } catch (e) {}
+function button(text, action) {
+  const b = document.createElement('button');
+  b.textContent = text;
+  b.onclick = action;
+  return b;
+}
+function draw() {
+  $('clist').textContent = '';
+  contacts.forEach((c, i) => {
+    const row = document.createElement('p');
+    const call = video => () => { $('friend').value = c.num; dial(video); };
+    const remove = button('মুছুন', () => { contacts.splice(i, 1); keep(); });
+    remove.className = 'stop';
+    row.append(c.name + ' (' + c.num + ')', document.createElement('br'), button('অডিও', call(false)), button('ভিডিও', call(true)), remove);
+    $('clist').append(row);
+  });
+}
+function keep() {
+  try { localStorage.setItem('addaContacts', JSON.stringify(contacts)); } catch (e) {}
+  draw();
+}
+$('csave').onclick = () => {
+  const name = $('cname').value.trim(), num = $('friend').value.trim();
+  if (!name || !/^\d{6}$/.test(num)) return say('আগে বন্ধুর ৬ সংখ্যার নম্বর আর নাম লিখুন।');
+  contacts.push({ name, num });
+  $('cname').value = '';
+  keep();
+  say('সেভ হয়েছে।');
+};
+draw();
+</script>

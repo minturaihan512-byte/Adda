@@ -503,3 +503,69 @@ h1{font-size:1.8rem;margin:0}
   render();
 })();
 </script>
+<style>
+:root.dark{color-scheme:dark;--bg:#0f1f1c;--card:#19302b;--ink:#e6f1ee;--line:#35524b}
+:root.light{color-scheme:light;--bg:#eef3f1;--card:#fff;--ink:#12302b;--line:#c5d5d0}
+#meBtn{position:fixed;top:12px;left:12px;width:48px;height:48px;margin:0;padding:0;border-radius:50%;background-size:cover;background-position:center;font-size:22px}
+#me[hidden]{display:none}
+#me{position:fixed;inset:0;z-index:8;overflow:auto;background:var(--bg);padding:16px;text-align:center}
+#me input,#me button{width:100%;box-sizing:border-box;margin:10px 0 0}
+#mePhoto{width:120px!important;height:120px;border-radius:50%;background-size:cover;background-position:center;font-size:40px}
+</style>
+<script>
+(() => {
+  const read = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+  const write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  document.documentElement.classList.add(...(read('addaTheme') ? [read('addaTheme')] : []));
+  const open = document.createElement('button');
+  open.id = 'meBtn';
+  open.setAttribute('aria-label', 'আমার প্রোফাইল');
+  $('home').append(open);
+  const me = document.createElement('div');
+  me.id = 'me';
+  me.hidden = true;
+  me.innerHTML = '<button id="meClose">✕ বন্ধ করুন</button><button id="mePhoto" aria-label="ছবি বদলান"></button><input id="meName" placeholder="আপনার নাম"><p>আমার আড্ডা নম্বর<br><b id="meNum"></b></p><button id="meCopy">নম্বর কপি করুন</button><button id="meShare">অ্যাপ শেয়ার করুন</button><button id="meDark">🌙 ডার্ক মোড</button><input id="mePick" type="file" accept="image/*" hidden>';
+  $('home').append(me);
+  function photo() {
+    const p = read('addaPhoto');
+    for (const b of [open, $('mePhoto')]) {
+      b.style.backgroundImage = p ? 'url(' + p + ')' : '';
+      b.textContent = p ? '' : '👤';
+    }
+  }
+  open.onclick = () => { $('meNum').textContent = id; me.hidden = false; };
+  $('meClose').onclick = () => { me.hidden = true; };
+  $('meName').value = read('addaName');
+  $('meName').oninput = () => write('addaName', $('meName').value);
+  $('mePhoto').onclick = () => $('mePick').click();
+  $('mePick').onchange = () => {
+    const file = $('mePick').files[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.width, img.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 240;
+      canvas.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 240, 240);
+      write('addaPhoto', canvas.toDataURL('image/jpeg', 0.7));
+      photo();
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(file);
+  };
+  $('meCopy').onclick = () => navigator.clipboard.writeText(id).then(() => { $('meCopy').textContent = 'কপি হয়েছে ✓'; });
+  $('meShare').onclick = () => {
+    const url = location.origin + location.pathname;
+    if (navigator.share) navigator.share({ title: 'আড্ডা', url }).catch(() => {});
+    else navigator.clipboard.writeText(url).then(() => { $('meShare').textContent = 'লিংক কপি হয়েছে ✓'; });
+  };
+  $('meDark').onclick = () => {
+    const root = document.documentElement;
+    const dark = root.classList.contains('dark') || (!root.classList.contains('light') && matchMedia('(prefers-color-scheme: dark)').matches);
+    root.classList.remove('dark', 'light');
+    root.classList.add(dark ? 'light' : 'dark');
+    write('addaTheme', dark ? 'light' : 'dark');
+  };
+  photo();
+})();
+</script>

@@ -394,7 +394,7 @@ h1{font-size:1.8rem;margin:0}
   const [back, audio, video] = head.querySelectorAll('button');
   const photo = $('send').nextElementSibling;
   if (photo) photo.textContent = '🖼️';
-  foot.append($('msg'), ...(photo ? [photo] : []), $('send'));
+ box.append(foot); foot.append($('msg'), ...(photo ? [photo] : []), $('send'));
   $('send').textContent = '➤';
   box.querySelector('b').remove();
   box.prepend(head);

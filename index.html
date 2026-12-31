@@ -266,3 +266,62 @@ h1{font-size:1.8rem;margin:0}
 #cam{left:35%}
 #end{right:3%}
 </style>
+<script>
+(() => {
+  const box = document.createElement('section');
+  box.innerHTML = '<b>মেসেজ</b><div id="msgs" style="max-height:220px;overflow:auto;text-align:left"></div><input id="msg" placeholder="মেসেজ লিখুন"><button id="send">পাঠান</button>';
+  $('home').append(box);
+  const chats = {};
+  let log = [];
+  try { log = JSON.parse(localStorage.getItem('addaMessages')) || []; } catch (e) {}
+  function draw() {
+    $('msgs').textContent = '';
+    for (const m of log) {
+      const p = document.createElement('p');
+      let saved;
+      try { saved = contacts.find(c => c.num === m.num); } catch (e) {}
+      p.textContent = (m.mine ? 'আপনি → ' : '') + (saved ? saved.name : m.num) + ': ' + m.text;
+      $('msgs').append(p);
+    }
+    $('msgs').scrollTop = $('msgs').scrollHeight;
+  }
+  function add(num, text, mine) {
+    log = [...log, { num, text, mine }].slice(-100);
+    try { localStorage.setItem('addaMessages', JSON.stringify(log)); } catch (e) {}
+    draw();
+  }
+  function hook() {
+    peer.removeAllListeners('connection');
+    peer.on('connection', c => {
+      if (c.label === 'chat') {
+        c.on('data', d => {
+          add(c.peer.replace(PREFIX, ''), String(d), false);
+          say('নতুন মেসেজ এসেছে।');
+        });
+        return;
+      }
+      c.on('data', d => { if (d === 'bye' && c === link) finish('কল শেষ হয়েছে।'); });
+      c.on('open', () => {
+        if (busy && link && link.peer !== c.peer) { c.send('bye'); return; }
+        link = c;
+      });
+    });
+  }
+  const before = start;
+  start = () => { before(); hook(); };
+  hook();
+  $('send').onclick = () => {
+    const num = $('friend').value.trim(), text = $('msg').value.trim();
+    if (!/^\d{6}$/.test(num) || !text) return say('বন্ধুর নম্বর আর মেসেজ লিখুন।');
+    let c = chats[num];
+    const send = () => { c.send(text); add(num, text, true); $('msg').value = ''; };
+    if (c && c.open) return send();
+    c = chats[num] = peer.connect(PREFIX + num, { label: 'chat' });
+    say('পাঠানো হচ্ছে…');
+    c.on('open', () => { send(); say('পাঠানো হয়েছে।'); });
+    c.on('data', d => add(num, String(d), false));
+    c.on('close', () => delete chats[num]);
+  };
+  draw();
+})();
+</script>

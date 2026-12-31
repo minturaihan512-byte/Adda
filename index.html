@@ -371,3 +371,75 @@ h1{font-size:1.8rem;margin:0}
   showPhotos();
 })();
 </script>
+<style>
+.chat{display:none}
+.chat.open{display:flex;flex-direction:column;position:fixed;inset:0;z-index:5;margin:0;border-radius:0;padding:0;background:var(--bg)}
+.chat header,.chat footer{display:flex;gap:6px;align-items:center;padding:8px;background:var(--card)}
+.chat header b{flex:1;text-align:left}
+.chat #msgs{flex:1;max-height:none!important;display:flex;flex-direction:column;padding:8px}
+.chat #msgs p{align-self:flex-start;max-width:80%;margin:4px 0;padding:8px 12px;border-radius:14px;background:var(--card);overflow-wrap:anywhere}
+.chat #msgs p.mine{align-self:flex-end;background:#cce9ff;color:#12302b}
+.chat #msgs p[hidden]{display:none}
+.chat small{display:block;text-align:right;opacity:.6;font-size:12px}
+.chat footer input{flex:1;min-width:0;margin:0}
+.chat header button,.chat footer button{width:auto!important;margin:0!important;padding:10px 14px}
+</style>
+<script>
+(() => {
+  if (!$('msgs')) return;
+  const box = $('msgs').parentNode;
+  box.className = 'chat';
+  const head = document.createElement('header'), foot = document.createElement('footer');
+  head.innerHTML = '<button>←</button><b></b><button>📞</button><button>🎥</button>';
+  const [back, audio, video] = head.querySelectorAll('button');
+  const photo = $('send').nextElementSibling;
+  if (photo) photo.textContent = '🖼️';
+  foot.append($('msg'), ...(photo ? [photo] : []), $('send'));
+  $('send').textContent = '➤';
+  box.querySelector('b').remove();
+  box.prepend(head);
+  box.append(foot);
+  const nameOf = num => { try { return contacts.find(c => c.num === num)?.name || num; } catch (e) { return num; } };
+  let times = {}, seen = {}, live = false;
+  try { times = JSON.parse(localStorage.getItem('addaTimes')) || {}; } catch (e) {}
+  function style() {
+    const friend = $('friend').value.trim();
+    seen = {};
+    for (const p of $('msgs').querySelectorAll('p')) {
+      if (!p.dataset.who) {
+        const node = p.firstChild;
+        let text = node.textContent;
+        if (text.startsWith('আপনি → ')) { p.className = 'mine'; text = text.slice('আপনি → '.length); }
+        const at = text.indexOf(': ');
+        p.dataset.who = text.slice(0, at);
+        node.textContent = text.slice(at + 2);
+        p.dataset.key = p.className + p.dataset.who + text.slice(at, at + 80);
+      }
+      const key = p.dataset.key + (seen[p.dataset.key] = (seen[p.dataset.key] || 0) + 1);
+      if (live && !(key in times)) times[key] = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      if (times[key] && !p.querySelector('small')) {
+        const t = document.createElement('small');
+        t.textContent = times[key];
+        p.append(t);
+      }
+      p.hidden = !!friend && p.dataset.who !== friend && p.dataset.who !== nameOf(friend);
+    }
+    try { localStorage.setItem('addaTimes', JSON.stringify(times)); } catch (e) {}
+    $('msgs').scrollTop = $('msgs').scrollHeight;
+  }
+  new MutationObserver(style).observe($('msgs'), { childList: true });
+  style();
+  live = true;
+  const open = document.createElement('button');
+  open.textContent = '💬 চ্যাট খুলুন';
+  open.onclick = () => {
+    head.querySelector('b').textContent = nameOf($('friend').value.trim()) || 'সব মেসেজ';
+    box.classList.add('open');
+    style();
+  };
+  $('voice').parentNode.append(open);
+  back.onclick = () => box.classList.remove('open');
+  audio.onclick = () => dial(false);
+  video.onclick = () => dial(true);
+})();
+</script>

@@ -219,3 +219,34 @@ $('csave').onclick = () => {
 };
 draw();
 </script>
+<style>
+main{text-align:center}
+h1{font-size:2.4rem}
+h1::before{content:"";display:block;width:88px;height:88px;margin:0 auto 4px;background:url(icon.svg) center/contain no-repeat}
+input{text-align:center;margin-top:8px}
+section button{width:100%;margin:10px 0 0}
+#voice,#video,#csave{width:31%;margin:10px 1% 0;padding:10px 2px}
+#clist button{width:31%;margin:6px 1% 0}
+</style>
+<script>
+document.documentElement.setAttribute('translate', 'no');
+const card = $('voice').parentNode;
+card.insertBefore($('cname'), $('voice'));
+card.append($('csave'));
+// Keep the same number: retry it instead of taking a new one
+const oldStart = start;
+function keepNumber() {
+  peer.removeAllListeners('error');
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id') {
+      say('সংযোগ হচ্ছে, একটু অপেক্ষা করুন…');
+      peer.destroy();
+      setTimeout(start, 5000);
+    } else if (e.type === 'peer-unavailable') {
+      finish('এই নম্বরটি অনলাইনে নেই।');
+    } else say('সংযোগে সমস্যা। পেজটি আবার খুলুন।');
+  });
+}
+start = () => { oldStart(); keepNumber(); };
+keepNumber();
+</script>

@@ -607,3 +607,57 @@ $('clist').addEventListener('click', e => {
   openChat.click();
 });
 </script>
+<style>#local{touch-action:none;cursor:move;z-index:2}</style>
+<script>
+(() => {
+  let audio, timer;
+  const unlock = () => {
+    audio = audio || new AudioContext();
+    audio.resume();
+  };
+  addEventListener('pointerdown', unlock);
+  function beep(freq, start, length) {
+    if (!audio) return;
+    const tone = audio.createOscillator(), volume = audio.createGain(), at = audio.currentTime + start;
+    tone.frequency.value = freq;
+    volume.gain.value = 0.4;
+    tone.connect(volume).connect(audio.destination);
+    tone.start(at);
+    tone.stop(at + length);
+  }
+  const vibrate = p => { if (navigator.vibrate) navigator.vibrate(p); };
+  function ring() {
+    beep(880, 0, 0.4);
+    beep(660, 0.5, 0.4);
+    vibrate([500, 200, 500]);
+  }
+  new MutationObserver(() => {
+    clearInterval(timer);
+    if ($('ring').hidden) return vibrate(0);
+    ring();
+    timer = setInterval(ring, 2000);
+  }).observe($('ring'), { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(() => {
+    if ($('status').textContent !== 'নতুন মেসেজ এসেছে।') return;
+    beep(1200, 0, 0.12);
+    beep(1600, 0.15, 0.15);
+    vibrate(200);
+  }).observe($('status'), { childList: true });
+
+  const me = $('local');
+  let grab;
+  me.addEventListener('pointerdown', e => {
+    const r = me.getBoundingClientRect();
+    grab = { x: e.clientX - r.left, y: e.clientY - r.top };
+    me.setPointerCapture(e.pointerId);
+  });
+  me.addEventListener('pointermove', e => {
+    if (!grab) return;
+    const x = Math.max(0, Math.min(innerWidth - me.offsetWidth, e.clientX - grab.x));
+    const y = Math.max(0, Math.min(innerHeight - me.offsetHeight, e.clientY - grab.y));
+    Object.assign(me.style, { left: x + 'px', top: y + 'px', right: 'auto' });
+  });
+  me.addEventListener('pointerup', () => { grab = null; });
+  me.addEventListener('pointercancel', () => { grab = null; });
+})();
+</script>

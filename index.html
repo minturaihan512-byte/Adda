@@ -453,3 +453,53 @@ h1{font-size:1.8rem;margin:0}
   buttons[2].setAttribute('aria-label', 'ভিডিও কল');
 })();
 </script>
+<style>
+#home:not(.adding)>section:not(.chat):not(#people){display:none}
+#people{order:-2;padding:4px 12px;text-align:left}
+#people .row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+#people .face{width:52px;height:52px;border-radius:50%;background:var(--go);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px}
+#people .info{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#people .info small{display:block;opacity:.6;overflow:hidden;text-overflow:ellipsis}
+#people .row button{width:auto;margin:0;padding:8px 14px;font-size:20px}
+#people>button{width:100%;margin:10px 0 6px}
+</style>
+<script>
+(() => {
+  const people = document.createElement('section');
+  people.id = 'people';
+  people.innerHTML = '<div></div><button>＋ নতুন নম্বর / আমার নম্বর</button>';
+  $('home').append(people);
+  const list = people.firstChild, plus = people.lastChild;
+  plus.onclick = () => {
+    const on = $('home').classList.toggle('adding');
+    plus.textContent = on ? '✕ বন্ধ করুন' : '＋ নতুন নম্বর / আমার নম্বর';
+  };
+  const openChat = [...document.querySelectorAll('button')].find(b => b.textContent.includes('চ্যাট খুলুন'));
+  function render() {
+    let log = [];
+    try { log = JSON.parse(localStorage.getItem('addaMessages')) || []; } catch (e) {}
+    list.textContent = contacts.length ? '' : 'এখনো কেউ সেভ নেই। নিচের ＋ চাপুন।';
+    for (const c of contacts) {
+      const row = document.createElement('div'), face = document.createElement('div'),
+        info = document.createElement('div'), last = document.createElement('small'), call = document.createElement('button');
+      row.className = 'row';
+      face.className = 'face';
+      info.className = 'info';
+      face.textContent = [...c.name][0];
+      const m = log.filter(x => x.num === c.num).pop();
+      last.textContent = !m ? c.num : m.text.startsWith('data:image/') ? '🖼️ ছবি' : m.text;
+      info.append(c.name, last);
+      call.textContent = '📞';
+      call.setAttribute('aria-label', 'অডিও কল');
+      call.onclick = e => { e.stopPropagation(); $('friend').value = c.num; dial(false); };
+      row.onclick = () => { $('friend').value = c.num; if (openChat) openChat.click(); };
+      row.append(face, info, call);
+      list.append(row);
+    }
+  }
+  const watch = new MutationObserver(render);
+  watch.observe($('clist'), { childList: true });
+  if ($('msgs')) watch.observe($('msgs'), { childList: true });
+  render();
+})();
+</script>

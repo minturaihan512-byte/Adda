@@ -325,3 +325,49 @@ h1{font-size:1.8rem;margin:0}
   draw();
 })();
 </script>
+<script>
+(() => {
+  const pick = document.createElement('input');
+  pick.type = 'file';
+  pick.accept = 'image/*';
+  pick.hidden = true;
+  const button = document.createElement('button');
+  button.textContent = 'ছবি পাঠান';
+  button.onclick = () => {
+    if (!/^\d{6}$/.test($('friend').value.trim())) return say('আগে বন্ধুর নম্বর লিখুন।');
+    pick.click();
+  };
+  $('send').after(button, pick);
+  pick.onchange = () => {
+    const file = pick.files[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 640 / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width * k;
+      canvas.height = img.height * k;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      $('msg').value = canvas.toDataURL('image/jpeg', 0.6);
+      $('send').click();
+      $('msg').value = '';
+      pick.value = '';
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(file);
+  };
+  function showPhotos() {
+    for (const p of $('msgs').querySelectorAll('p')) {
+      const at = p.textContent.indexOf('data:image/jpeg;base64,');
+      if (at < 0) continue;
+      const photo = document.createElement('img');
+      photo.src = p.textContent.slice(at);
+      photo.style.cssText = 'display:block;max-width:100%;border-radius:10px';
+      p.textContent = p.textContent.slice(0, at);
+      p.append(photo);
+    }
+  }
+  new MutationObserver(showPhotos).observe($('msgs'), { childList: true });
+  showPhotos();
+})();
+</script>

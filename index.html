@@ -751,3 +751,17 @@ $('clist').addEventListener('click', e => {
   new MutationObserver(translate).observe(document.querySelector('main'), seen);
 })();
 </script>
+<script>
+(() => {
+  function connect() {
+    if (document.visibilityState !== 'visible') return;
+    if (peer.destroyed) start();
+    else if (peer.disconnected) peer.reconnect();
+  }
+  document.addEventListener('visibilitychange', connect);
+  addEventListener('online', connect);
+  addEventListener('pageshow', connect);
+  addEventListener('pagehide', () => peer.destroy());
+  setInterval(connect, 5000);
+})();
+</script>

@@ -661,3 +661,93 @@ $('clist').addEventListener('click', e => {
   me.addEventListener('pointercancel', () => { grab = null; });
 })();
 </script>
+<script>
+(() => {
+  const read = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+  const write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+  const en = read('addaLang') === 'en';
+  const panel = document.createElement('div');
+  panel.innerHTML = '<p>ভাষা / Language</p><select id="lang"><option value="bn">বাংলা</option><option value="en">English</option></select><p>রিংটোন</p><select id="tone"><option value="0">রিংটোন ১</option><option value="1">রিংটোন ২</option><option value="2">রিংটোন ৩</option><option value="own">ফোনের গান</option></select><button id="toneTest">▶ শুনুন</button><button id="toneOwn">ফোন থেকে গান বাছুন</button><input id="toneFile" type="file" accept="audio/*" hidden>';
+  ($('me') || $('home')).append(panel);
+  for (const s of panel.querySelectorAll('select')) s.style.cssText = 'width:100%;padding:12px;font:inherit';
+  // Mute the earlier beeps, this code plays the sounds now
+  const Real = window.AudioContext;
+  window.AudioContext = class extends Real {
+    get destination() { const g = this.createGain(); g.gain.value = 0; g.connect(super.destination); return g; }
+  };
+  let ctx, timer;
+  const song = new Audio();
+  song.loop = true;
+  addEventListener('pointerdown', () => { ctx = ctx || new Real(); ctx.resume(); });
+  const tones = [[880, 660], [523, 659, 784, 1047], [1000, 1000, 1000]];
+  function play(notes) {
+    if (!ctx) return;
+    notes.forEach((f, i) => {
+      const o = ctx.createOscillator(), at = ctx.currentTime + i * 0.25;
+      o.frequency.value = f;
+      o.connect(ctx.destination);
+      o.start(at);
+      o.stop(at + 0.18);
+    });
+  }
+  function stop() { clearInterval(timer); song.pause(); }
+  function ring() {
+    stop();
+    if ($('tone').value === 'own' && read('addaSong')) {
+      song.src = read('addaSong');
+      song.play().catch(() => {});
+    } else {
+      const notes = tones[$('tone').value] || tones[0];
+      play(notes);
+      timer = setInterval(() => play(notes), 2000);
+    }
+  }
+  new MutationObserver(() => ($('ring').hidden ? stop() : ring())).observe($('ring'), { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(() => {
+    if (['নতুন মেসেজ এসেছে।', 'New message.'].includes($('status').textContent)) play([1200, 1600]);
+  }).observe($('status'), { childList: true });
+  $('tone').value = read('addaTone') || '0';
+  $('tone').onchange = () => { stop(); write('addaTone', $('tone').value); };
+  $('toneTest').onclick = () => { ring(); setTimeout(stop, 4000); };
+  $('toneOwn').onclick = () => $('toneFile').click();
+  $('toneFile').onchange = () => {
+    const file = $('toneFile').files[0];
+    if (!file) return;
+    if (file.size > 1500000) return alert('১.৫ MB-এর ছোট গান বাছুন।');
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (!write('addaSong', reader.result)) return alert('জায়গা নেই, আরও ছোট গান বাছুন।');
+      $('tone').value = 'own';
+      write('addaTone', 'own');
+    };
+    reader.readAsDataURL(file);
+  };
+  $('lang').value = en ? 'en' : 'bn';
+  $('lang').onchange = () => { write('addaLang', $('lang').value); location.reload(); };
+  if (!en) return;
+  const words = Object.fromEntries(('আড্ডা=Adda|আপনার কল নম্বর=Your call number|নম্বর কপি করুন=Copy number|বন্ধুর কল নম্বর=Friend’s number|নাম লিখুন=Name|অডিও কল=Audio call|ভিডিও কল=Video call|সেভ করুন=Save|💬 চ্যাট খুলুন=💬 Open chat|সেভ করা নম্বর=Saved numbers|অডিও=Audio|ভিডিও=Video|মুছুন=Delete|ধরুন=Answer|কেটে দিন=Decline|কল শেষ করুন=End call|মাইক বন্ধ করুন=Mute mic|মাইক চালু করুন=Unmute mic|ক্যামেরা বন্ধ করুন=Camera off|ক্যামেরা চালু করুন=Camera on|মেসেজ লিখুন=Message|সব মেসেজ=All messages|✕ বন্ধ করুন=✕ Close|আপনার নাম=Your name|আমার আড্ডা নম্বর=My Adda number|অ্যাপ শেয়ার করুন=Share app|🌙 ডার্ক মোড=🌙 Dark mode|⬇️ অ্যাপ ইন্সটল করুন=⬇️ Install app|＋ নতুন নম্বর / আমার নম্বর=＋ New / my number|রিংটোন=Ringtone|রিংটোন ১=Ringtone 1|রিংটোন ২=Ringtone 2|রিংটোন ৩=Ringtone 3|ফোনের গান=Phone song|▶ শুনুন=▶ Play|ফোন থেকে গান বাছুন=Choose a song|প্রস্তুত। নম্বরটি বন্ধুকে পাঠান।=Ready. Send your number to a friend.|সংযোগ হচ্ছে…=Connecting…|রিং হচ্ছে…=Ringing…|কল চলছে=On call|কল শেষ হয়েছে।=Call ended.|সেভ হয়েছে।=Saved.|নতুন মেসেজ এসেছে।=New message.|পাঠানো হচ্ছে…=Sending…|পাঠানো হয়েছে।=Sent.|এই নম্বরটি অনলাইনে নেই।=That number is offline.').split('|').map(x => x.split('=')));
+  const tr = t => {
+    const k = t.trim();
+    if (words[k]) return t.replace(k, words[k]);
+    return t.replace(' অডিও কল করছে', ' is calling (audio)').replace(' ভিডিও কল করছে', ' is calling (video)');
+  };
+  const seen = { childList: true, subtree: true, characterData: true };
+  function translate() {
+    const walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode());) {
+      if (!n.parentElement.closest('#msgs, #lang') && tr(n.data) !== n.data) n.data = tr(n.data);
+    }
+    for (const i of document.querySelectorAll('input[placeholder]')) if (words[i.placeholder]) i.placeholder = words[i.placeholder];
+  }
+  const chatButton = [...document.querySelectorAll('button')].find(b => b.textContent.includes('চ্যাট খুলুন'));
+  $('clist').addEventListener('click', e => {
+    const row = e.target.closest('p');
+    const person = row && contacts[[...$('clist').children].indexOf(row)];
+    if (!person || e.target.closest('button') || !chatButton) return;
+    $('friend').value = person.num;
+    chatButton.click();
+  });
+  translate();
+  new MutationObserver(translate).observe(document.querySelector('main'), seen);
+})();
+</script>

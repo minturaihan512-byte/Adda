@@ -250,3 +250,10 @@ function keepNumber() {
 start = () => { oldStart(); keepNumber(); };
 keepNumber();
 </script>
+<style>
+#home{display:flex;flex-direction:column}
+#home>section:nth-child(2){order:-1}
+h1::before{width:64px;height:64px}
+h1{font-size:1.8rem;margin:0}
+#voice,#video,#csave{width:30%;margin:10px 1% 0;padding:10px 0;font-size:15px}
+</style>

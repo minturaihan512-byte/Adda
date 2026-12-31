@@ -569,3 +569,29 @@ h1{font-size:1.8rem;margin:0}
   photo();
 })();
 </script>
+<style>
+#meBtn{position:absolute}
+#install{order:-3;width:100%;margin:0 0 12px;padding:16px;font-size:20px}
+#install[hidden]{display:none}
+</style>
+<script>
+(() => {
+  if (matchMedia('(display-mode: standalone)').matches) return;
+  const b = document.createElement('button');
+  b.id = 'install';
+  b.textContent = '⬇️ অ্যাপ ইন্সটল করুন';
+  $('home').prepend(b);
+  let offer;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; });
+  addEventListener('appinstalled', () => { b.hidden = true; say('ইন্সটল হয়েছে। হোম স্ক্রিনে আড্ডা খুলুন।'); });
+  b.onclick = async () => {
+    if (offer) {
+      offer.prompt();
+      await offer.userChoice;
+      offer = null;
+    } else {
+      b.textContent = 'Chrome-এ খুলে ⋮ → Add to Home screen চাপুন';
+    }
+  };
+})();
+</script>

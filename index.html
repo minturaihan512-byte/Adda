@@ -765,3 +765,37 @@ $('clist').addEventListener('click', e => {
   setInterval(connect, 5000);
 })();
 </script>
+<script>
+(() => {
+  const topic = number => 'adda-k7q2x9-' + number;
+  const panel = document.createElement('div');
+  panel.innerHTML = '<p>বন্ধ অবস্থায় কল জানতে ntfy অ্যাপে এই নামটি যোগ করুন<br><b></b></p><button>নামটি কপি করুন</button>';
+  ($('me') || $('home')).append(panel);
+  const name = panel.querySelector('b'), copy = panel.querySelector('button');
+  const fill = () => { name.textContent = topic(id); };
+  fill();
+  if ($('meBtn')) $('meBtn').addEventListener('click', fill);
+  copy.onclick = () => navigator.clipboard.writeText(topic(id)).then(() => { copy.textContent = 'কপি হয়েছে ✓'; });
+  let last = 0;
+  const before = dial;
+  dial = video => {
+    const to = $('friend').value.trim();
+    if (!busy && /^\d{6}$/.test(to) && to !== id && Date.now() - last > 20000) {
+      last = Date.now();
+      let me = '';
+      try { me = localStorage.getItem('addaName') || ''; } catch (e) {}
+      fetch('https://ntfy.sh', {
+        method: 'POST',
+        body: JSON.stringify({
+          topic: topic(to),
+          title: 'আড্ডা কল',
+          message: (me || id) + ' কল করছে। চাপ দিয়ে অ্যাপ খুলুন।',
+          priority: 5,
+          click: location.origin + location.pathname
+        })
+      }).catch(() => {});
+    }
+    return before(video);
+  };
+})();
+</script>

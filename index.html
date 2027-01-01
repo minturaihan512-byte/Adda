@@ -874,3 +874,99 @@ $('clist').addEventListener('click', e => {
   addEventListener('pagehide', () => { if (room) end(''); });
 })();
 </script>
+<script>
+(() => {
+  [...$('home').children].find(d => d.textContent.includes('গ্রুপ অডিও কল'))?.remove();
+  const box = document.createElement('div');
+  box.innerHTML = '<p><b>গ্রুপ ভিডিও কল (সর্বোচ্চ ৫ জন)</b></p><button>গ্রুপ খুলুন</button><input inputmode="numeric" placeholder="গ্রুপ নম্বর"><button>যোগ দিন</button><p></p>';
+  $('home').append(box);
+  const stage = document.createElement('div');
+  stage.style.cssText = 'position:fixed;inset:0;z-index:9;background:#000;color:#fff;display:none;flex-direction:column';
+  stage.innerHTML = '<p style="margin:6px;text-align:center"></p><div style="flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:4px"></div><div style="display:flex;gap:6px;padding:8px"><button style="flex:1">মাইক</button><button style="flex:1">ক্যামেরা</button><button class="stop" style="flex:1">বের হোন</button></div>';
+  document.body.append(stage);
+  const [host, join] = box.querySelectorAll('button');
+  const code = box.querySelector('input'), info = box.lastChild;
+  const title = stage.firstChild, grid = stage.children[1];
+  const [micButton, camButton, leave] = stage.querySelectorAll('button');
+  const ROOM = 'adda-room-';
+  let room, media;
+  const views = new Map();
+  function view(key, stream, muted) {
+    let v = views.get(key);
+    if (!v) {
+      v = document.createElement('video');
+      v.autoplay = v.playsInline = true;
+      v.muted = muted;
+      v.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:0';
+      views.set(key, v);
+      grid.append(v);
+    }
+    v.srcObject = stream;
+  }
+  function drop(key) {
+    const v = views.get(key);
+    if (v) v.remove();
+    views.delete(key);
+  }
+  function hear(c) {
+    c.on('stream', s => view(c.peer, s, false));
+    c.on('close', () => drop(c.peer));
+  }
+  function end(message) {
+    if (room) room.destroy();
+    if (media) media.getTracks().forEach(t => t.stop());
+    room = media = null;
+    [...views.keys()].forEach(drop);
+    busy = false;
+    stage.style.display = 'none';
+    info.textContent = message;
+  }
+  async function enter(id, ready) {
+    if (busy) return;
+    busy = true;
+    try {
+      media = await navigator.mediaDevices.getUserMedia({ audio: true, video: { width: 320, height: 240, facingMode: 'user' } });
+    } catch (e) {
+      return end('মাইক বা ক্যামেরা চালু হয়নি।');
+    }
+    stage.style.display = 'flex';
+    title.textContent = 'সংযোগ হচ্ছে…';
+    view('me', media, true);
+    room = new Peer(id);
+    room.on('call', c => { c.answer(media); hear(c); });
+    room.on('error', () => end('গ্রুপে যুক্ত হওয়া যায়নি। আবার চেষ্টা করুন।'));
+    room.on('open', ready);
+  }
+  host.onclick = () => {
+    const members = new Set();
+    enter(ROOM + id, () => {
+      title.textContent = 'বন্ধুদের এই নম্বর দিন: ' + id;
+      room.on('connection', c => {
+        c.on('open', () => {
+          if (members.size >= 4) return c.send('full');
+          c.send([...members]);
+          members.add(c.peer);
+        });
+        c.on('close', () => { members.delete(c.peer); drop(c.peer); });
+      });
+    });
+  };
+  join.onclick = () => {
+    const number = code.value.trim();
+    if (!/^\d{6}$/.test(number)) { info.textContent = '৬ সংখ্যার গ্রুপ নম্বর লিখুন।'; return; }
+    enter(undefined, () => {
+      title.textContent = 'গ্রুপ ' + number;
+      const link = room.connect(ROOM + number);
+      link.on('data', list => {
+        if (list === 'full') return end('গ্রুপে ৫ জন হয়ে গেছে।');
+        for (const p of [ROOM + number, ...list]) hear(room.call(p, media));
+      });
+    });
+  };
+  const toggle = kind => { if (media) media.getTracks().filter(t => t.kind === kind).forEach(t => { t.enabled = !t.enabled; }); };
+  micButton.onclick = () => { toggle('audio'); micButton.textContent = micButton.textContent === 'মাইক' ? 'মাইক বন্ধ আছে' : 'মাইক'; };
+  camButton.onclick = () => { toggle('video'); camButton.textContent = camButton.textContent === 'ক্যামেরা' ? 'ক্যামেরা বন্ধ' : 'ক্যামেরা'; };
+  leave.onclick = () => end('গ্রুপ থেকে বের হয়েছেন।');
+  addEventListener('pagehide', () => { if (room) end(''); });
+})();
+</script>

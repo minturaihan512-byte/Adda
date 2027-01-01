@@ -3,4 +3,5 @@
 <rect x="150" y="180" width="500" height="370" rx="90" fill="#fff"/>
 <path d="M245 520L205 670L410 540Z" fill="#fff"/>
 <text x="400" y="415" text-anchor="middle" font-family="sans-serif" font-size="140" font-weight="700" fill="#0b7a63">আড্ডা</text>
+<text x="440" y="690" text-anchor="middle" font-family="sans-serif" font-size="110" font-weight="700" fill="#fff">Adda</text>
 </svg>

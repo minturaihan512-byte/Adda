@@ -974,8 +974,5 @@ $('clist').addEventListener('click', e => {
 (() => {
   const send = window.fetch;
   window.fetch = (url, options) => String(url).startsWith('https://ntfy.sh') ? Promise.resolve() : send(url, options);
-  for (const panel of [...document.querySelectorAll('#me > div, #home > div')]) {
-    if (panel.textContent.includes('ntfy')) panel.remove();
-  }
 })();
 </script>

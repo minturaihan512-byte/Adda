@@ -2,6 +2,5 @@
 <circle cx="400" cy="400" r="400" fill="#0f8a72"/>
 <rect x="150" y="180" width="500" height="370" rx="90" fill="#fff"/>
 <path d="M245 520L205 670L410 540Z" fill="#fff"/>
-<rect x="245" y="285" width="220" height="160" rx="36" fill="#0b7a63"/>
-<path d="M480 345L565 290V440L480 385Z" fill="#0b7a63"/>
+<text x="400" y="415" text-anchor="middle" font-family="sans-serif" font-size="140" font-weight="700" fill="#0b7a63">আড্ডা</text>
 </svg>

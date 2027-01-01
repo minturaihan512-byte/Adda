@@ -799,3 +799,78 @@ $('clist').addEventListener('click', e => {
   };
 })();
 </script>
+<script>
+(() => {
+  const box = document.createElement('div');
+  box.innerHTML = '<p><b>গ্রুপ অডিও কল (সর্বোচ্চ ৫ জন)</b></p><button>গ্রুপ খুলুন</button><input inputmode="numeric" placeholder="গ্রুপ নম্বর"><button>যোগ দিন</button><button class="stop" hidden>গ্রুপ ছাড়ুন</button><p></p>';
+  $('home').append(box);
+  const [host, join, leave] = box.querySelectorAll('button');
+  const code = box.querySelector('input'), info = box.lastChild;
+  const ROOM = 'adda-room-';
+  let room, mic;
+  const voices = new Map();
+  const count = () => { info.textContent = 'গ্রুপে আছেন: ' + (voices.size + 1) + ' জন'; };
+  function hear(c) {
+    c.on('stream', s => {
+      let a = voices.get(c.peer);
+      if (!a) { a = new Audio(); a.autoplay = true; voices.set(c.peer, a); }
+      a.srcObject = s;
+      count();
+    });
+    c.on('close', () => { voices.delete(c.peer); if (room) count(); });
+  }
+  function end(message) {
+    if (room) room.destroy();
+    if (mic) mic.getTracks().forEach(t => t.stop());
+    room = mic = null;
+    voices.clear();
+    busy = false;
+    host.hidden = join.hidden = code.hidden = false;
+    leave.hidden = true;
+    info.textContent = message;
+  }
+  async function enter(id, ready) {
+    if (busy) return;
+    busy = true;
+    try {
+      mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      return end('মাইক চালু হয়নি।');
+    }
+    room = new Peer(id);
+    room.on('call', c => { c.answer(mic); hear(c); });
+    room.on('error', () => end('গ্রুপে যুক্ত হওয়া যায়নি। নম্বর দেখে আবার চেষ্টা করুন।'));
+    room.on('open', ready);
+    host.hidden = join.hidden = code.hidden = true;
+    leave.hidden = false;
+    info.textContent = 'সংযোগ হচ্ছে…';
+  }
+  host.onclick = () => {
+    const members = new Set();
+    enter(ROOM + id, () => {
+      info.textContent = 'গ্রুপ খোলা। বন্ধুদের এই নম্বর দিন: ' + id;
+      room.on('connection', c => {
+        c.on('open', () => {
+          if (members.size >= 4) return c.send('full');
+          c.send([...members]);
+          members.add(c.peer);
+        });
+        c.on('close', () => members.delete(c.peer));
+      });
+    });
+  };
+  join.onclick = () => {
+    const number = code.value.trim();
+    if (!/^\d{6}$/.test(number)) { info.textContent = '৬ সংখ্যার গ্রুপ নম্বর লিখুন।'; return; }
+    enter(undefined, () => {
+      const link = room.connect(ROOM + number);
+      link.on('data', list => {
+        if (list === 'full') return end('গ্রুপে ৫ জন হয়ে গেছে।');
+        for (const p of [ROOM + number, ...list]) hear(room.call(p, mic));
+      });
+    });
+  };
+  leave.onclick = () => end('গ্রুপ থেকে বের হয়েছেন।');
+  addEventListener('pagehide', () => { if (room) end(''); });
+})();
+</script>

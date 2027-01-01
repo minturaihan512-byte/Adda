@@ -976,3 +976,6 @@ $('clist').addEventListener('click', e => {
   window.fetch = (url, options) => String(url).startsWith('https://ntfy.sh') ? Promise.resolve() : send(url, options);
 })();
 </script>
+<script>
+document.querySelectorAll('#me > div').forEach(d => { if (d.textContent.includes('ntfy')) d.remove(); });
+</script>
